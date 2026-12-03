@@ -1,4 +1,3 @@
-
 # ============================================================
 # CELL 1: IMPORT REQUIRED LIBRARIES
 # ============================================================
@@ -26,12 +25,12 @@ print("GPU Available:", tf.config.list_physical_devices('GPU'))
 
 
 # ============================================================
-# CELL 3: DEFINE CIFAR-10 CLASSES
+# CELL 3: DEFINE FASHION-MNIST CLASSES
 # ============================================================
 
 class_names = [
-    'airplane', 'automobile', 'bird', 'cat', 'deer',
-    'dog', 'frog', 'horse', 'ship', 'truck'
+    'T-shirt', 'Trouser', 'Pullover', 'Dress', 'Coat',
+    'Sandal', 'Shirt', 'Sneaker', 'Bag', 'Ankle Boot'
 ]
 
 num_classes = 10
@@ -40,14 +39,17 @@ print("Classes:", class_names)
 
 
 # ============================================================
-# CELL 4: LOAD CIFAR-10 DATASET
+# CELL 4: LOAD FASHION-MNIST DATASET
 # ============================================================
 
-(x_train, y_train), (x_test, y_test) = tf.keras.datasets.cifar10.load_data()
+(x_train, y_train), (x_test, y_test) = tf.keras.datasets.fashion_mnist.load_data()
 
-# Convert labels into one-dimensional arrays
-y_train = y_train.flatten()
-y_test = y_test.flatten()
+# Use a smaller subset
+x_train = x_train[:3000]
+y_train = y_train[:3000]
+
+x_test = x_test[:600]
+y_test = y_test[:600]
 
 print("Training Images:", x_train.shape)
 print("Testing Images:", x_test.shape)
@@ -60,13 +62,16 @@ print("Testing Images:", x_test.shape)
 IMG_SIZE = 224
 BATCH_SIZE = 32
 
-# Resize images to 224 x 224
 def preprocess_image(image, label):
 
-    image = tf.image.resize(
-        image,
-        (IMG_SIZE, IMG_SIZE)
-    )
+    # Add channel dimension
+    image = tf.expand_dims(image, axis=-1)
+
+    # Convert grayscale image to RGB
+    image = tf.image.grayscale_to_rgb(image)
+
+    # Resize image to 224 x 224
+    image = tf.image.resize(image, (IMG_SIZE, IMG_SIZE))
 
     # Apply ResNet50 preprocessing
     image = tf.keras.applications.resnet50.preprocess_input(image)
@@ -79,7 +84,7 @@ train_ds = tf.data.Dataset.from_tensor_slices(
     (x_train, y_train)
 )
 
-train_ds = train_ds.shuffle(10000)
+train_ds = train_ds.shuffle(1000)
 
 train_ds = train_ds.map(
     preprocess_image,
@@ -162,7 +167,7 @@ model.compile(
 
 history = model.fit(
     train_ds,
-    epochs=5
+    epochs=3
 )
 
 
