@@ -1,4 +1,3 @@
-
 # ============================================================
 # CELL 1: INSTALL AND IMPORT LIBRARIES
 # ============================================================
@@ -14,9 +13,14 @@ import os
 import zipfile
 
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, precision_score
-from sklearn.metrics import recall_score, f1_score, confusion_matrix
-from sklearn.metrics import classification_report
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+    classification_report
+)
 
 
 # ============================================================
@@ -41,12 +45,13 @@ zip_path = tf.keras.utils.get_file(
 
 dataset_dir = "/content/mini_speech_commands"
 
-# Extract only if the dataset folder does not exist
-if not os.path.exists(dataset_dir):
+# Extract dataset if it does not already exist
+if not os.path.isdir(dataset_dir):
     with zipfile.ZipFile(zip_path, 'r') as zip_ref:
         zip_ref.extractall("/content/")
 
 print("Dataset downloaded and extracted successfully!")
+print("Dataset path:", dataset_dir)
 
 
 # ============================================================
@@ -63,6 +68,8 @@ num_classes = len(class_names)
 
 print("Audio Classes:", class_names)
 print("Number of Classes:", num_classes)
+
+assert num_classes > 0, "No audio class folders found!"
 
 
 # ============================================================
@@ -81,7 +88,7 @@ for label, class_name in enumerate(class_names):
 
     for file_name in os.listdir(folder_path):
 
-        if file_name.endswith(".wav"):
+        if file_name.lower().endswith(".wav"):
 
             file_path = os.path.join(folder_path, file_name)
 
@@ -111,6 +118,7 @@ for label, class_name in enumerate(class_names):
 
             X.append(mfcc)
             y.append(label)
+
 
 # Convert into NumPy arrays
 X = np.array(X, dtype=np.float32)
@@ -143,11 +151,15 @@ print("Testing Samples:", len(X_test))
 # CELL 7: NORMALIZE MFCC FEATURES
 # ============================================================
 
+# Calculate mean and standard deviation using training data
 mean = np.mean(X_train)
 std = np.std(X_train)
 
+# Normalize training and testing data
 X_train = (X_train - mean) / (std + 1e-8)
 X_test = (X_test - mean) / (std + 1e-8)
+
+print("Normalization completed!")
 
 
 # ============================================================
@@ -156,28 +168,41 @@ X_test = (X_test - mean) / (std + 1e-8)
 
 model = tf.keras.Sequential([
 
-    tf.keras.layers.Input(shape=X_train.shape[1:]),
+    tf.keras.layers.Input(
+        shape=X_train.shape[1:]
+    ),
 
+    # First convolution layer
     tf.keras.layers.Conv2D(
-        32, (3, 3), activation='relu'
+        32,
+        (3, 3),
+        activation='relu'
     ),
 
     tf.keras.layers.MaxPooling2D((2, 2)),
 
+    # Second convolution layer
     tf.keras.layers.Conv2D(
-        64, (3, 3), activation='relu'
+        64,
+        (3, 3),
+        activation='relu'
     ),
 
     tf.keras.layers.MaxPooling2D((2, 2)),
 
+    # Flatten feature maps
     tf.keras.layers.Flatten(),
 
+    # Fully connected layer
     tf.keras.layers.Dense(
-        128, activation='relu'
+        128,
+        activation='relu'
     ),
 
+    # Output layer
     tf.keras.layers.Dense(
-        num_classes, activation='softmax'
+        num_classes,
+        activation='softmax'
     )
 ])
 
@@ -204,13 +229,16 @@ history = model.fit(
     y_train,
     epochs=15,
     batch_size=32,
-    validation_split=0.2
+    validation_split=0.2,
+    shuffle=True
 )
 
 
 # ============================================================
 # CELL 11: PLOT TRAINING AND VALIDATION ACCURACY
 # ============================================================
+
+plt.figure(figsize=(8, 5))
 
 plt.plot(
     history.history['accuracy'],
@@ -227,6 +255,7 @@ plt.ylabel('Accuracy')
 plt.title('Audio Classification Accuracy')
 
 plt.legend()
+plt.grid()
 plt.show()
 
 
@@ -246,43 +275,55 @@ y_pred = np.argmax(y_prob, axis=1)
 accuracy = accuracy_score(y_test, y_pred)
 
 precision = precision_score(
-    y_test, y_pred,
+    y_test,
+    y_pred,
     average='weighted',
     zero_division=0
 )
 
 recall = recall_score(
-    y_test, y_pred,
+    y_test,
+    y_pred,
     average='weighted',
     zero_division=0
 )
 
 f1 = f1_score(
-    y_test, y_pred,
+    y_test,
+    y_pred,
     average='weighted',
     zero_division=0
 )
 
-print("Accuracy:", accuracy)
+print("\nAudio Classification Results")
+
+print("Accuracy :", accuracy)
 print("Precision:", precision)
-print("Recall:", recall)
-print("F1 Score:", f1)
+print("Recall   :", recall)
+print("F1 Score :", f1)
 
 print("\nClassification Report:")
 
-print(classification_report(
-    y_test,
-    y_pred,
-    target_names=class_names,
-    zero_division=0
-))
+print(
+    classification_report(
+        y_test,
+        y_pred,
+        labels=np.arange(num_classes),
+        target_names=class_names,
+        zero_division=0
+    )
+)
 
 
 # ============================================================
 # CELL 14: DISPLAY CONFUSION MATRIX
 # ============================================================
 
-cm = confusion_matrix(y_test, y_pred)
+cm = confusion_matrix(
+    y_test,
+    y_pred,
+    labels=np.arange(num_classes)
+)
 
 plt.figure(figsize=(9, 7))
 
@@ -306,7 +347,7 @@ plt.show()
 # CELL 15: DISPLAY SAMPLE PREDICTIONS
 # ============================================================
 
-for i in range(5):
+for i in range(min(5, len(y_test))):
 
     predicted_class = class_names[y_pred[i]]
     actual_class = class_names[y_test[i]]
