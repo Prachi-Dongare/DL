@@ -1,4 +1,6 @@
-# CELL 1: Import required libraries
+# ============================================================
+# CELL 1: IMPORT REQUIRED LIBRARIES
+# ============================================================
 
 import torch
 import torch.nn as nn
@@ -11,7 +13,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 
 from torchvision.models import alexnet, AlexNet_Weights
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
 from sklearn.metrics import (
     accuracy_score,
@@ -27,10 +29,13 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print("Using device:", device)
 
 
-# CELL 2: Define image transformations
+# ============================================================
+# CELL 2: DEFINE IMAGE TRANSFORMATIONS
+# ============================================================
 
 transform = transforms.Compose([
     transforms.Resize((224, 224)),
+    transforms.Grayscale(num_output_channels=3),
     transforms.ToTensor(),
     transforms.Normalize(
         mean=[0.485, 0.456, 0.406],
@@ -39,21 +44,27 @@ transform = transforms.Compose([
 ])
 
 
-# CELL 3: Load CIFAR-10 dataset
+# ============================================================
+# CELL 3: LOAD FASHION-MNIST DATASET
+# ============================================================
 
-train_dataset = torchvision.datasets.CIFAR10(
+full_train_dataset = torchvision.datasets.FashionMNIST(
     root="./data",
     train=True,
     download=True,
     transform=transform
 )
 
-test_dataset = torchvision.datasets.CIFAR10(
+full_test_dataset = torchvision.datasets.FashionMNIST(
     root="./data",
     train=False,
     download=True,
     transform=transform
 )
+
+# Select smaller subsets
+train_dataset = Subset(full_train_dataset, range(3000))
+test_dataset = Subset(full_test_dataset, range(600))
 
 train_loader = DataLoader(
     train_dataset,
@@ -67,12 +78,16 @@ test_loader = DataLoader(
     shuffle=False
 )
 
-class_names = train_dataset.classes
+class_names = full_train_dataset.classes
 
 print("Classes:", class_names)
+print("Training Images:", len(train_dataset))
+print("Testing Images:", len(test_dataset))
 
 
-# CELL 4: Load pre-trained AlexNet model
+# ============================================================
+# CELL 4: LOAD PRE-TRAINED ALEXNET MODEL
+# ============================================================
 
 weights = AlexNet_Weights.DEFAULT
 model = alexnet(weights=weights)
@@ -90,7 +105,9 @@ model = model.to(device)
 print(model)
 
 
-# CELL 5: Define loss function and optimizer
+# ============================================================
+# CELL 5: DEFINE LOSS FUNCTION AND OPTIMIZER
+# ============================================================
 
 criterion = nn.CrossEntropyLoss()
 
@@ -100,9 +117,11 @@ optimizer = optim.Adam(
 )
 
 
-# CELL 6: Train the model
+# ============================================================
+# CELL 6: TRAIN THE MODEL
+# ============================================================
 
-epochs = 5
+epochs = 3
 
 for epoch in range(epochs):
 
@@ -132,7 +151,9 @@ for epoch in range(epochs):
     )
 
 
-# CELL 7: Evaluate the model
+# ============================================================
+# CELL 7: EVALUATE THE MODEL
+# ============================================================
 
 model.eval()
 
@@ -153,7 +174,9 @@ with torch.no_grad():
         y_pred.extend(predicted.cpu().numpy())
 
 
-# CELL 8: Calculate evaluation metrics
+# ============================================================
+# CELL 8: CALCULATE EVALUATION METRICS
+# ============================================================
 
 accuracy = accuracy_score(y_true, y_pred)
 
@@ -177,7 +200,9 @@ print("Recall   :", recall)
 print("F1-score :", f1)
 
 
-# CELL 9: Display classification report
+# ============================================================
+# CELL 9: DISPLAY CLASSIFICATION REPORT
+# ============================================================
 
 print("\nClassification Report:\n")
 
@@ -191,7 +216,9 @@ print(
 )
 
 
-# CELL 10: Display confusion matrix
+# ============================================================
+# CELL 10: DISPLAY CONFUSION MATRIX
+# ============================================================
 
 cm = confusion_matrix(y_true, y_pred)
 
@@ -213,7 +240,9 @@ plt.title("AlexNet Confusion Matrix")
 plt.show()
 
 
-# CELL 11: Display sample predictions
+# ============================================================
+# CELL 11: DISPLAY SAMPLE PREDICTIONS
+# ============================================================
 
 images, labels = next(iter(test_loader))
 
