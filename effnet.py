@@ -1,4 +1,3 @@
-
 # ============================================================
 # CELL 1: IMPORT REQUIRED LIBRARIES
 # ============================================================
@@ -12,9 +11,14 @@ from tensorflow.keras.applications import EfficientNetB0
 from tensorflow.keras.layers import Input, Dense, Dropout
 from tensorflow.keras.models import Model
 
-from sklearn.metrics import accuracy_score, precision_score
-from sklearn.metrics import recall_score, f1_score, confusion_matrix
-from sklearn.metrics import classification_report
+from sklearn.metrics import (
+    accuracy_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+    classification_report
+)
 
 
 # ============================================================
@@ -26,12 +30,12 @@ print("GPU Available:", tf.config.list_physical_devices('GPU'))
 
 
 # ============================================================
-# CELL 3: DEFINE CIFAR-10 CLASSES
+# CELL 3: DEFINE CLASSES
 # ============================================================
 
 class_names = [
-    'airplane', 'automobile', 'bird', 'cat', 'deer',
-    'dog', 'frog', 'horse', 'ship', 'truck'
+    'Zero', 'One', 'Two', 'Three', 'Four',
+    'Five', 'Six', 'Seven', 'Eight', 'Nine'
 ]
 
 num_classes = 10
@@ -40,29 +44,45 @@ print("Classes:", class_names)
 
 
 # ============================================================
-# CELL 4: LOAD CIFAR-10 DATASET
+# CELL 4: LOAD MNIST DATASET
 # ============================================================
 
-(x_train, y_train), (x_test, y_test) = tf.keras.datasets.cifar10.load_data()
-
-# Convert labels into one-dimensional arrays
-y_train = y_train.flatten()
-y_test = y_test.flatten()
+(x_train, y_train), (x_test, y_test) = tf.keras.datasets.mnist.load_data()
 
 print("Training Images:", x_train.shape)
 print("Testing Images:", x_test.shape)
 
 
 # ============================================================
-# CELL 5: PREPROCESS AND RESIZE IMAGES
+# CELL 5: SELECT SMALL DATASET
+# ============================================================
+
+x_train = x_train[:5000]
+y_train = y_train[:5000]
+
+x_test = x_test[:1000]
+y_test = y_test[:1000]
+
+print("Selected Training Images:", len(x_train))
+print("Selected Testing Images:", len(x_test))
+
+
+# ============================================================
+# CELL 6: PREPROCESS IMAGES
 # ============================================================
 
 IMG_SIZE = 224
 BATCH_SIZE = 32
 
-# Resize images to 224 x 224
 def preprocess_image(image, label):
 
+    # Add channel dimension
+    image = tf.expand_dims(image, axis=-1)
+
+    # Convert grayscale to RGB
+    image = tf.image.grayscale_to_rgb(image)
+
+    # Resize image to 224 x 224
     image = tf.image.resize(
         image,
         (IMG_SIZE, IMG_SIZE)
@@ -76,13 +96,15 @@ train_ds = tf.data.Dataset.from_tensor_slices(
     (x_train, y_train)
 )
 
-train_ds = train_ds.shuffle(10000)
+train_ds = train_ds.shuffle(1000)
+
 train_ds = train_ds.map(
     preprocess_image,
     num_parallel_calls=tf.data.AUTOTUNE
 )
 
 train_ds = train_ds.batch(BATCH_SIZE)
+
 train_ds = train_ds.prefetch(tf.data.AUTOTUNE)
 
 
@@ -97,11 +119,14 @@ test_ds = test_ds.map(
 )
 
 test_ds = test_ds.batch(BATCH_SIZE)
+
 test_ds = test_ds.prefetch(tf.data.AUTOTUNE)
+
+print("Image preprocessing completed!")
 
 
 # ============================================================
-# CELL 6: LOAD PRE-TRAINED EFFICIENTNETB0 MODEL
+# CELL 7: LOAD PRETRAINED EFFICIENTNETB0
 # ============================================================
 
 base_model = EfficientNetB0(
@@ -111,12 +136,14 @@ base_model = EfficientNetB0(
     pooling='avg'
 )
 
-# Freeze pre-trained layers
+# Freeze pretrained layers
 base_model.trainable = False
+
+print("EfficientNetB0 loaded successfully!")
 
 
 # ============================================================
-# CELL 7: ADD CLASSIFICATION LAYERS
+# CELL 8: BUILD CLASSIFICATION MODEL
 # ============================================================
 
 inputs = Input(shape=(224, 224, 3))
@@ -124,9 +151,10 @@ inputs = Input(shape=(224, 224, 3))
 # Extract image features
 x = base_model(inputs, training=False)
 
-# Add classification layers
+# Add dropout
 x = Dropout(0.3)(x)
 
+# Output layer for 10 digit classes
 outputs = Dense(
     num_classes,
     activation='softmax'
@@ -139,7 +167,7 @@ model.summary()
 
 
 # ============================================================
-# CELL 8: COMPILE THE MODEL
+# CELL 9: COMPILE THE MODEL
 # ============================================================
 
 model.compile(
@@ -150,22 +178,30 @@ model.compile(
 
 
 # ============================================================
-# CELL 9: TRAIN THE MODEL
+# CELL 10: TRAIN THE MODEL
 # ============================================================
 
 history = model.fit(
     train_ds,
-    epochs=5
+    epochs=3,
+    validation_data=test_ds
 )
 
 
 # ============================================================
-# CELL 10: PLOT TRAINING ACCURACY
+# CELL 11: PLOT TRAINING ACCURACY
 # ============================================================
+
+plt.figure(figsize=(8, 5))
 
 plt.plot(
     history.history['accuracy'],
     label='Training Accuracy'
+)
+
+plt.plot(
+    history.history['val_accuracy'],
+    label='Validation Accuracy'
 )
 
 plt.xlabel('Epochs')
@@ -178,7 +214,7 @@ plt.show()
 
 
 # ============================================================
-# CELL 11: PREDICT USING TESTING DATA
+# CELL 12: PREDICT USING TESTING DATA
 # ============================================================
 
 y_prob = model.predict(test_ds)
@@ -187,25 +223,28 @@ y_pred = np.argmax(y_prob, axis=1)
 
 
 # ============================================================
-# CELL 12: CALCULATE EVALUATION METRICS
+# CELL 13: CALCULATE EVALUATION METRICS
 # ============================================================
 
 accuracy = accuracy_score(y_test, y_pred)
 
 precision = precision_score(
-    y_test, y_pred,
+    y_test,
+    y_pred,
     average='weighted',
     zero_division=0
 )
 
 recall = recall_score(
-    y_test, y_pred,
+    y_test,
+    y_pred,
     average='weighted',
     zero_division=0
 )
 
 f1 = f1_score(
-    y_test, y_pred,
+    y_test,
+    y_pred,
     average='weighted',
     zero_division=0
 )
@@ -219,7 +258,7 @@ print("F1 Score:", f1)
 
 
 # ============================================================
-# CELL 13: DISPLAY CLASSIFICATION REPORT
+# CELL 14: DISPLAY CLASSIFICATION REPORT
 # ============================================================
 
 print("\nClassification Report:")
@@ -227,18 +266,23 @@ print("\nClassification Report:")
 print(classification_report(
     y_test,
     y_pred,
+    labels=np.arange(10),
     target_names=class_names,
     zero_division=0
 ))
 
 
 # ============================================================
-# CELL 14: DISPLAY CONFUSION MATRIX
+# CELL 15: DISPLAY CONFUSION MATRIX
 # ============================================================
 
-cm = confusion_matrix(y_test, y_pred)
+cm = confusion_matrix(
+    y_test,
+    y_pred,
+    labels=np.arange(10)
+)
 
-plt.figure(figsize=(10, 8))
+plt.figure(figsize=(9, 7))
 
 sns.heatmap(
     cm,
@@ -254,4 +298,27 @@ plt.ylabel("Actual Label")
 
 plt.title("EfficientNetB0 Confusion Matrix")
 
+plt.show()
+
+
+# ============================================================
+# CELL 16: DISPLAY SAMPLE PREDICTIONS
+# ============================================================
+
+plt.figure(figsize=(12, 5))
+
+for i in range(5):
+
+    plt.subplot(1, 5, i + 1)
+
+    plt.imshow(x_test[i], cmap='gray')
+
+    plt.title(
+        f"Actual: {class_names[y_test[i]]}\n"
+        f"Predicted: {class_names[y_pred[i]]}"
+    )
+
+    plt.axis('off')
+
+plt.tight_layout()
 plt.show()
