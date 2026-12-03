@@ -39,7 +39,9 @@ print("Using device:", device)
 # CELL 4: LOAD IMDB DATASET
 # ============================================================
 
-dataset = load_dataset("imdb")
+from datasets import load_dataset
+
+dataset = load_dataset("stanfordnlp/imdb")
 
 # Select samples for faster training
 train_data = dataset["train"].shuffle(seed=42).select(range(2000))
